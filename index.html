@@ -1,0 +1,887 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Heart and Paw Service Desk | Veterinary Clinical Ticketing</title>
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Tailwind CDN & Custom Tokens -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="bg-slate-50 text-slate-900 font-sans antialiased min-h-screen flex flex-col">
+  <!-- Top Banner / User Switcher for Testing Role Constraints -->
+  <header role="banner" class="bg-slate-900 text-white border-b border-slate-800 text-xs px-4 py-2 flex flex-wrap items-center justify-between gap-3 z-30">
+    <div class="flex items-center space-x-3">
+      <span class="font-bold text-teal-400 flex items-center gap-1.5">
+        <svg class="w-4 h-4 text-teal-400 shrink-0" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+        <span>Heart &amp; Paw Service Desk</span>
+      </span>
+      <span class="bg-slate-800 text-slate-300 px-2 py-0.5 rounded font-mono">v2.0-clinical</span>
+      <div class="hidden md:flex items-center gap-2 pl-3 border-l border-slate-700 text-slate-300">
+        <span class="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse" aria-hidden="true"></span>
+        <span>Clinic Synchronizer: <strong id="et-clock" class="text-teal-200 font-mono">10:00:00 AM ET</strong></span>
+      </div>
+    </div>
+
+    <!-- Role Switcher & New Ticket Action -->
+    <div class="flex items-center space-x-2">
+      <label for="auth-user-select" class="text-slate-400 font-medium">Active Persona:</label>
+      <select id="auth-user-select" class="bg-slate-800 text-teal-300 font-medium text-xs rounded border border-slate-700 py-1.5 px-2.5 focus:outline-none focus:ring-2 focus:ring-teal-500">
+        <option value="sarah">Sarah Agent (Tier 2 IT Support)</option>
+        <option value="claire">Claire HR (HR &amp; Payroll Lead - Restricted)</option>
+        <option value="dan">Dan Support (General Agent - No HR Access)</option>
+        <option value="elena">Elena Admin (System Administrator)</option>
+      </select>
+      <button id="btn-quick-new-ticket" class="bg-teal-600 hover:bg-teal-500 text-white font-semibold px-3 py-1.5 rounded flex items-center gap-1.5 transition-colors focus-visible:outline-teal-400">
+        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
+        <span>Create New Ticket</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Live Screen Reader Announcements Container -->
+  <div id="sr-announcer" role="status" aria-live="assertive" class="sr-only"></div>
+
+  <!-- App Body Layout -->
+  <div class="flex-1 flex overflow-hidden">
+    <!-- Collapsible Sidebar Navigation -->
+    <nav aria-label="Primary Navigation" class="w-64 bg-slate-900 text-slate-300 border-r border-slate-800 flex flex-col justify-between shrink-0">
+      <div class="p-3">
+        <div class="px-3 py-2 text-xs font-semibold text-slate-400 uppercase tracking-wider">Service Navigation</div>
+        <ul class="space-y-1 mt-1" role="menubar">
+          <li>
+            <button class="nav-btn active w-full flex items-center justify-between px-3 py-2.5 rounded text-sm font-medium transition-colors" data-target="screen-ticket-queues">
+              <div class="flex items-center gap-2.5">
+                <svg class="w-5 h-5 text-teal-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+                <span>Live Queues</span>
+              </div>
+              <span id="nav-badge-open" class="bg-teal-900/80 text-teal-300 text-xs px-2 py-0.5 rounded-full font-mono">15</span>
+            </button>
+          </li>
+          <li>
+            <button class="nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded text-sm font-medium transition-colors" data-target="screen-ticket-detail">
+              <div class="flex items-center gap-2.5">
+                <svg class="w-5 h-5 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                <span>Ticket Workspace</span>
+              </div>
+              <span id="active-tkt-crumb" class="bg-slate-800 text-slate-400 text-xs px-1.5 py-0.5 rounded font-mono">TKT-1082</span>
+            </button>
+          </li>
+          <li>
+            <button class="nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded text-sm font-medium transition-colors" data-target="screen-admin-groups-routing">
+              <div class="flex items-center gap-2.5">
+                <svg class="w-5 h-5 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                <span>Admin &amp; Routing</span>
+              </div>
+              <span class="bg-amber-950/80 text-amber-300 text-xs px-1.5 py-0.5 rounded">14 Grps</span>
+            </button>
+          </li>
+        </ul>
+
+        <div class="mt-8 px-3 py-2 text-xs font-semibold text-slate-400 uppercase tracking-wider">Saved Clinic Queues</div>
+        <div class="space-y-1 text-sm">
+          <button class="queue-filter-pill w-full text-left px-3 py-1.5 rounded text-slate-300 hover:bg-slate-800 transition flex items-center justify-between" data-queue="unassigned">
+            <span class="flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
+              <span>Unassigned Clinic Issues</span>
+            </span>
+            <span class="text-xs text-slate-400 font-mono">6</span>
+          </button>
+          <button class="queue-filter-pill w-full text-left px-3 py-1.5 rounded text-slate-300 hover:bg-slate-800 transition flex items-center justify-between" data-queue="surgery">
+            <span class="flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5 text-emerald-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/></svg>
+              <span>Veterinary Surgery Dept</span>
+            </span>
+            <span class="text-xs text-slate-400 font-mono">8</span>
+          </button>
+          <button class="queue-filter-pill w-full text-left px-3 py-1.5 rounded text-slate-300 hover:bg-slate-800 transition flex items-center justify-between" data-queue="tier2">
+            <span class="flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5 text-amber-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+              <span>Tier 2 Escalations</span>
+            </span>
+            <span class="text-xs text-slate-400 font-mono">5</span>
+          </button>
+          <button id="nav-hr-queue" class="queue-filter-pill w-full text-left px-3 py-1.5 rounded text-rose-300 bg-rose-950/40 hover:bg-rose-900/50 transition flex items-center justify-between border border-rose-900/50" data-queue="hr-restricted">
+            <span class="flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5 text-rose-400 shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clip-rule="evenodd"/></svg>
+              <span>HR Confidential</span>
+            </span>
+            <span class="text-xs text-rose-300 font-mono font-bold">1</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="p-3 bg-slate-950/60 border-t border-slate-800 text-xs text-slate-400">
+        <div class="flex items-center gap-2 mb-1">
+          <span class="w-2 h-2 rounded-full bg-emerald-500" aria-hidden="true"></span>
+          <span class="text-slate-200 font-medium" id="active-user-name">Sarah Agent</span>
+        </div>
+        <div id="active-user-role" class="text-slate-400 truncate">Tier 2 IT Support Specialist</div>
+      </div>
+    </nav>
+
+    <!-- Main Dynamic Content Region -->
+    <main id="main-content" class="flex-1 overflow-y-auto bg-slate-50 flex flex-col focus:outline-none">
+
+      <!-- SCREEN 1: QUEUES & LIST DASHBOARD -->
+      <section id="screen-ticket-queues" class="screen-view flex-1 flex flex-col p-4 md:p-6 space-y-4">
+        <!-- Header & Search Controls -->
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-4 rounded-lg border border-slate-200 shadow-sm">
+          <div>
+            <h1 class="text-slate-900 font-bold tracking-tight">Live Queue &amp; Clinic Incident Triage</h1>
+            <p class="text-slate-500 text-sm mt-0.5">Manage inbound veterinary clinic technical issues, hardware requests, and operational queues.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <!-- Global Search Bar with Privacy Bounds -->
+            <div class="relative min-w-[240px]">
+              <input id="global-search-input" type="search" placeholder="Search ID, clinic, requester..." class="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600 focus:border-transparent transition">
+              <svg class="w-4 h-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+            </div>
+
+            <!-- Density Toggle (User Selected Best Practice: Compact vs Comfortable) -->
+            <div class="inline-flex rounded-lg border border-slate-300 p-0.5 bg-slate-100" role="group" aria-label="Queue density toggle">
+              <button id="btn-density-comfortable" class="density-toggle-btn active px-2.5 py-1 text-xs font-semibold rounded flex items-center gap-1 text-slate-700 bg-white shadow-sm" title="Comfortable Row Density (44px min hit targets)">
+                <svg class="w-3.5 h-3.5 text-teal-700 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
+                <span>Comfortable</span>
+              </button>
+              <button id="btn-density-compact" class="density-toggle-btn px-2.5 py-1 text-xs font-semibold rounded flex items-center gap-1 text-slate-600 hover:text-slate-900" title="Compact Density (High Volume View)">
+                <svg class="w-3.5 h-3.5 text-slate-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 5h16M4 9h16M4 13h16M4 17h16M4 21h16"/></svg>
+                <span>Compact</span>
+              </button>
+            </div>
+
+            <button id="btn-toggle-filter" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3.5 py-2 rounded-lg text-sm font-medium border border-slate-300 flex items-center gap-2 transition">
+              <svg class="w-4 h-4 text-slate-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/></svg>
+              <span>Filters</span>
+              <span id="filter-count-badge" class="hidden bg-teal-600 text-white text-xs px-1.5 py-0.2 rounded-full font-bold">0</span>
+            </button>
+            <button id="btn-export-csv" class="bg-white hover:bg-slate-50 text-slate-700 px-3.5 py-2 rounded-lg text-sm font-medium border border-slate-300 flex items-center gap-2 shadow-sm transition">
+              <svg class="w-4 h-4 text-teal-700 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+              <span>Export Filtered to CSV</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Advanced Multi-Condition Filter Panel (Collapsible) -->
+        <div id="filter-drawer" class="hidden bg-slate-100 border border-slate-300 p-4 rounded-lg shadow-inner transition-all space-y-3">
+          <div class="flex items-center justify-between border-b border-slate-200 pb-2">
+            <div class="flex items-center gap-1.5 text-xs font-bold text-slate-700 uppercase tracking-wide">
+              <svg class="w-4 h-4 text-teal-700 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/></svg>
+              <span>Multi-Condition Queue Filters</span>
+            </div>
+            <button id="btn-reset-filters" class="text-xs text-teal-700 hover:text-teal-900 font-semibold flex items-center gap-1">
+              <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+              <span>Reset All Filters</span>
+            </button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div>
+              <label for="filter-priority" class="block text-xs font-semibold text-slate-600 mb-1">Priority</label>
+              <select id="filter-priority" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 text-sm focus:ring-teal-600">
+                <option value="all">All Priorities</option>
+                <option value="Urgent">Urgent</option>
+                <option value="High">High</option>
+                <option value="Medium">Medium</option>
+                <option value="Low">Low</option>
+              </select>
+            </div>
+            <div>
+              <label for="filter-dept" class="block text-xs font-semibold text-slate-600 mb-1">Department</label>
+              <select id="filter-dept" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 text-sm focus:ring-teal-600">
+                <option value="all">All Departments</option>
+                <option value="Veterinary Surgery">Veterinary Surgery</option>
+                <option value="Operations Support">Operations Support</option>
+                <option value="Diagnostics & Imaging">Diagnostics &amp; Imaging</option>
+                <option value="Human Resources (Restricted)">Human Resources (Restricted)</option>
+              </select>
+            </div>
+            <div>
+              <label for="filter-status" class="block text-xs font-semibold text-slate-600 mb-1">Status</label>
+              <select id="filter-status" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 text-sm focus:ring-teal-600">
+                <option value="all">All Statuses</option>
+                <option value="Open">Open</option>
+                <option value="Pending">Pending</option>
+                <option value="Resolved">Resolved</option>
+              </select>
+            </div>
+            <div>
+              <label for="filter-sla" class="block text-xs font-semibold text-slate-600 mb-1">SLA Deadline</label>
+              <select id="filter-sla" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 text-sm focus:ring-teal-600">
+                <option value="all">All Windows</option>
+                <option value="within-2h">Due within 2 hours</option>
+                <option value="breached">Breached</option>
+              </select>
+            </div>
+          </div>
+          <div class="flex justify-end pt-2">
+            <button id="btn-apply-filters" class="bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold px-4 py-2 rounded shadow transition flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+              <span>Apply Filters</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Bulk Actions Floating Bar (Shows when rows are selected) -->
+        <div id="bulk-action-bar" class="hidden bg-slate-900 text-white px-4 py-2.5 rounded-lg flex items-center justify-between shadow-lg border border-slate-700">
+          <div class="flex items-center gap-3">
+            <span id="bulk-selected-count" class="bg-teal-500 text-slate-950 font-bold text-xs px-2 py-0.5 rounded-full">0</span>
+            <span class="text-sm font-medium">Tickets Selected for Bulk Operation</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <label for="bulk-group-select" class="sr-only">Bulk Assign Group</label>
+            <select id="bulk-group-select" class="bg-slate-800 text-white text-xs border border-slate-700 rounded px-3 py-1.5 focus:ring-2 focus:ring-teal-400">
+              <option value="">Assign to Group...</option>
+              <option value="Tier 2 Escalations">Tier 2 Escalations</option>
+              <option value="IT Support">IT Support</option>
+              <option value="Clinical Equipment">Clinical Equipment</option>
+            </select>
+            <button id="btn-confirm-bulk-assign" class="bg-teal-500 hover:bg-teal-400 text-slate-950 text-xs font-bold px-3 py-1.5 rounded transition flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+              <span>Confirm Batch</span>
+            </button>
+            <button id="btn-clear-selection" class="text-slate-400 hover:text-white text-xs px-2 py-1.5 flex items-center gap-1">
+              <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+              <span>Cancel</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Filter Results Meta Banner -->
+        <div class="flex items-center justify-between text-xs text-slate-500 px-1">
+          <span id="table-record-count" class="font-medium">Showing 15 matching records</span>
+          <span class="italic font-mono">Operational Hours Applied: Mon-Fri 8am-6pm ET</span>
+        </div>
+
+        <!-- Ticket Queue Data Table Container -->
+        <div class="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden flex-1">
+          <div class="overflow-x-auto min-h-[360px]">
+            <table id="queue-table" class="w-full text-left border-collapse text-sm">
+              <thead class="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-600 uppercase tracking-wider">
+                <tr>
+                  <th scope="col" class="p-3.5 w-10 text-center">
+                    <input id="select-all-tickets" type="checkbox" aria-label="Select all visible tickets" class="rounded border-slate-300 text-teal-600 focus:ring-teal-500 w-4 h-4 cursor-pointer">
+                  </th>
+                  <th scope="col" class="p-3.5">Ticket ID</th>
+                  <th scope="col" class="p-3.5 min-w-[240px]">Subject &amp; Requester</th>
+                  <th scope="col" class="p-3.5 hidden md:table-cell">Clinic / Department</th>
+                  <th scope="col" class="p-3.5">Status</th>
+                  <th scope="col" class="p-3.5">Priority</th>
+                  <th scope="col" class="p-3.5">Assigned Agent</th>
+                  <th scope="col" class="p-3.5">SLA Due</th>
+                  <th scope="col" class="p-3.5 hidden lg:table-cell">Last Modified</th>
+                  <th scope="col" class="p-3.5 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody id="queue-table-body" class="divide-y divide-slate-200">
+                <!-- Rows rendered dynamically via app.js -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- SCREEN 2: 3-COLUMN TICKET DETAIL WORKSPACE -->
+      <section id="screen-ticket-detail" class="screen-view hidden flex-1 flex flex-col p-4 md:p-6 space-y-4">
+        <!-- Confidentiality Alert Banner (Shows when restricted ticket is active) -->
+        <div id="restricted-security-banner" class="hidden bg-rose-900 text-white px-4 py-2.5 rounded-lg flex items-center justify-between shadow border border-rose-800">
+          <div class="flex items-center gap-2">
+            <svg class="w-5 h-5 text-rose-300 shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clip-rule="evenodd"/></svg>
+            <span class="font-bold tracking-wide uppercase text-xs">Restricted Group: Human Resources &amp; Personnel Grievance</span>
+          </div>
+          <span class="text-xs bg-rose-950 px-2.5 py-0.5 rounded text-rose-200 border border-rose-700 font-mono">Strict Confidentiality Enforced</span>
+        </div>
+
+        <!-- SLA Breach Warning Alert (Dual-Sensory Escalation) -->
+        <div id="sla-breach-banner" class="hidden bg-rose-100 text-rose-950 px-4 py-2.5 rounded-lg flex items-center justify-between font-semibold text-xs border-2 border-rose-600">
+          <div class="flex items-center gap-2">
+            <svg class="w-5 h-5 text-rose-700 shrink-0 animate-bounce" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+            <span><strong>CRITICAL BREACH:</strong> Response SLA expired. Automatic escalation notification logged to IT Operations Lead.</span>
+          </div>
+          <span class="font-mono bg-rose-200 text-rose-900 px-2 py-0.5 rounded border border-rose-300">Breached (+1m)</span>
+        </div>
+
+        <!-- Top Workspace Sticky Command Header -->
+        <div class="bg-white border border-slate-200 p-4 rounded-lg shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div class="flex flex-wrap items-center gap-3">
+            <button id="btn-back-to-queues" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-3 py-1.5 rounded-lg text-xs flex items-center gap-1.5 transition border border-slate-300" title="Return to Queue List">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+              <span>Back to Queues</span>
+            </button>
+            <div>
+              <div class="flex items-center gap-2">
+                <span id="detail-ticket-id" class="text-base font-bold text-teal-800 font-mono">TKT-1082</span>
+                <span id="detail-state-pill" class="bg-cyan-100 text-cyan-900 text-xs px-2 py-0.5 rounded-full font-bold uppercase tracking-wider">Requester Responded</span>
+                <span id="detail-status-pill" class="bg-emerald-100 text-emerald-900 text-xs px-2 py-0.5 rounded-full font-semibold">Open</span>
+                <span id="detail-priority-pill" class="bg-rose-100 text-rose-900 text-xs px-2 py-0.5 rounded-full font-bold">Urgent</span>
+              </div>
+              <h2 id="detail-subject-title" class="text-slate-900 font-bold text-xl mt-1">Exam Room 3 terminal fails to boot</h2>
+            </div>
+          </div>
+
+          <!-- Action Bar: Resolve, Claim, Forward with Icons + Text -->
+          <div class="flex items-center gap-2.5">
+            <div class="text-right mr-2 hidden sm:block">
+              <span class="text-[11px] uppercase font-bold text-slate-500 block">SLA Resolution Target</span>
+              <span id="detail-sla-badge" class="inline-flex items-center gap-1.5 font-mono text-xs font-bold text-amber-800 bg-amber-50 px-2.5 py-1 rounded border border-amber-300">
+                <svg class="w-3.5 h-3.5 text-amber-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                <span>Due in 1h 45m</span>
+              </span>
+            </div>
+            <button id="btn-trigger-resolve" class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs px-3.5 py-2 rounded-lg flex items-center gap-1.5 shadow-sm transition">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+              <span>Resolve Ticket</span>
+            </button>
+            <button id="btn-claim-ticket" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs px-3.5 py-2 rounded-lg border border-slate-300 transition flex items-center gap-1.5">
+              <svg class="w-4 h-4 text-slate-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+              <span>Claim Ticket</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 3-Column Layout Workspace -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 flex-1 items-start">
+          <!-- LEFT COLUMN: Clinic & Requester Context Rail (3 Cols) -->
+          <div class="lg:col-span-3 space-y-4">
+            <div class="bg-white rounded-lg border border-slate-200 p-4 shadow-sm">
+              <div class="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">
+                <svg class="w-3.5 h-3.5 text-teal-700 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5.121 17.804A13.937 13.937 0 0112 16c2.5 0 4.847.655 6.879 1.804M15 10a3 3 0 11-6 0 3 3 0 016 0zm6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                <h3>Requester Context</h3>
+              </div>
+              <div class="flex items-center gap-3 mb-3">
+                <div id="detail-requester-avatar" class="w-10 h-10 rounded-full bg-teal-100 text-teal-800 font-bold flex items-center justify-center text-sm">ES</div>
+                <div>
+                  <div id="detail-requester-name" class="font-bold text-slate-900 text-sm">Dr. Emily Stone</div>
+                  <div class="text-xs text-slate-500">Lead Veterinarian</div>
+                </div>
+              </div>
+              <div class="space-y-2 text-xs text-slate-600 border-t border-slate-100 pt-3">
+                <div>
+                  <span class="font-semibold text-slate-700 block">Clinic Center / Branch:</span>
+                  <span id="detail-requester-clinic" class="text-teal-900 font-medium">Clinic 104 - Center City</span>
+                </div>
+                <div>
+                  <span class="font-semibold text-slate-700 block">Email Address:</span>
+                  <span id="detail-requester-email" class="font-mono">emily.stone@heartandpaw.com</span>
+                </div>
+                <div>
+                  <span class="font-semibold text-slate-700 block">Intake Channel:</span>
+                  <span id="detail-intake-channel" class="inline-block bg-slate-100 px-2 py-0.5 rounded text-slate-700 font-mono">Web Portal</span>
+                </div>
+                <div>
+                  <span class="font-semibold text-slate-700 block">Submitted (Eastern Time):</span>
+                  <span id="detail-created-time" class="font-mono">Today, 08:30 AM ET</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Clinic Device / Patient Impact Card -->
+            <div class="bg-white rounded-lg border border-slate-200 p-4 shadow-sm text-xs space-y-2">
+              <div class="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+                <svg class="w-3.5 h-3.5 text-amber-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+                <h4>Clinic Impact Assessment</h4>
+              </div>
+              <div class="p-2.5 bg-amber-50 rounded border border-amber-200 text-amber-900">
+                <strong>High Clinic Impact:</strong> Exam Room 3 is currently blocked for surgery check-ins until terminal recovers.
+              </div>
+            </div>
+          </div>
+
+          <!-- CENTER COLUMN: Timeline & Multi-Mode Composer (6 Cols) -->
+          <div class="lg:col-span-6 space-y-4 flex flex-col">
+            <!-- Composer Card -->
+            <div id="composer-card" class="bg-white rounded-lg border border-slate-300 shadow-sm overflow-hidden transition-all">
+              <!-- Mode Tabs: Public Reply vs Internal Note -->
+              <div class="flex border-b border-slate-200 bg-slate-50">
+                <button id="tab-composer-public" class="flex-1 py-2.5 px-4 text-xs font-bold text-teal-800 border-b-2 border-teal-700 bg-white flex items-center justify-center gap-2">
+                  <svg class="w-4 h-4 text-teal-700 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/></svg>
+                  <span>Public Reply (Notifies Requester)</span>
+                </button>
+                <button id="tab-composer-internal" class="flex-1 py-2.5 px-4 text-xs font-bold text-slate-600 hover:text-amber-800 flex items-center justify-center gap-2">
+                  <svg class="w-4 h-4 text-amber-600 shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clip-rule="evenodd"/></svg>
+                  <span>Internal Private Note</span>
+                </button>
+              </div>
+
+              <div class="p-3">
+                <label for="composer-textarea" class="sr-only">Message Composer</label>
+                <textarea id="composer-textarea" rows="3" placeholder="Type public reply to Dr. Emily Stone..." class="w-full text-sm p-2 border border-slate-200 rounded focus:outline-none focus:ring-2 focus:ring-teal-600"></textarea>
+                
+                <div id="internal-note-warning" class="hidden mt-2 p-2 bg-amber-100 border border-amber-300 rounded text-amber-950 text-xs flex items-center gap-2 font-medium">
+                  <svg class="w-4 h-4 text-amber-800 shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clip-rule="evenodd"/></svg>
+                  <span>Private Safeguard: Internal notes are completely hidden from requester and clinic portal.</span>
+                </div>
+
+                <div class="flex items-center justify-between mt-3 pt-2 border-t border-slate-100">
+                  <div class="flex items-center gap-2 text-slate-500">
+                    <button class="p-1.5 hover:bg-slate-100 rounded text-slate-600 flex items-center gap-1 text-xs" title="Attach diagnostic file">
+                      <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/></svg>
+                      <span>Attach</span>
+                    </button>
+                    <span class="text-[11px] text-slate-400 font-mono">Enter markdown or plain text</span>
+                  </div>
+                  <button id="btn-submit-composer" class="bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs px-4 py-2 rounded shadow transition flex items-center gap-1.5">
+                    <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>
+                    <span>Send Public Reply</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Chronological Timeline Header -->
+            <div class="flex items-center justify-between text-xs text-slate-500 font-semibold px-1">
+              <span class="flex items-center gap-1.5">
+                <svg class="w-3.5 h-3.5 text-slate-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                <span>Timeline Activity (Newest First)</span>
+              </span>
+              <span class="font-mono">All times synced to Eastern Time</span>
+            </div>
+
+            <!-- Timeline Entries Stream -->
+            <div id="timeline-stream" class="space-y-3">
+              <!-- Populated dynamically via app.js -->
+            </div>
+          </div>
+
+          <!-- RIGHT COLUMN: Editable Property Inspector & Audit Trail (3 Cols) -->
+          <div class="lg:col-span-3 space-y-4">
+            <div class="bg-white rounded-lg border border-slate-200 p-4 shadow-sm text-xs space-y-3">
+              <div class="flex items-center justify-between border-b border-slate-200 pb-2">
+                <div class="flex items-center gap-1.5 font-bold uppercase tracking-wider text-slate-700">
+                  <svg class="w-3.5 h-3.5 text-teal-700 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                  <h3>Ticket Properties</h3>
+                </div>
+                <button id="btn-save-properties" class="bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs px-2.5 py-1 rounded transition flex items-center gap-1">
+                  <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/></svg>
+                  <span>Save</span>
+                </button>
+              </div>
+
+              <div>
+                <label for="prop-assigned-group" class="block font-semibold text-slate-700 mb-1">Assigned Group</label>
+                <select id="prop-assigned-group" class="w-full bg-slate-50 border border-slate-300 rounded p-1.5 focus:ring-teal-600">
+                  <option value="IT Support">IT Support</option>
+                  <option value="Tier 2 Escalations">Tier 2 Escalations</option>
+                  <option value="Clinical Equipment">Clinical Equipment</option>
+                  <option value="Human Resources (Restricted)">Human Resources (Restricted)</option>
+                </select>
+              </div>
+
+              <div>
+                <label for="prop-assigned-agent" class="block font-semibold text-slate-700 mb-1">Assigned Agent</label>
+                <select id="prop-assigned-agent" class="w-full bg-slate-50 border border-slate-300 rounded p-1.5 focus:ring-teal-600">
+                  <option value="Unassigned">(Unassigned)</option>
+                  <option value="Sarah Agent">Sarah Agent</option>
+                  <option value="Marcus Vance">Marcus Vance</option>
+                  <option value="Claire HR">Claire HR</option>
+                </select>
+              </div>
+
+              <div>
+                <label for="prop-category" class="block font-semibold text-slate-700 mb-1">Category</label>
+                <select id="prop-category" class="w-full bg-slate-50 border border-slate-300 rounded p-1.5 focus:ring-teal-600">
+                  <option value="Hardware">Hardware</option>
+                  <option value="Software / EMR">Software / EMR</option>
+                  <option value="Network / Connectivity">Network / Connectivity</option>
+                  <option value="Personnel / HR">Personnel / HR</option>
+                </select>
+              </div>
+
+              <div>
+                <label for="prop-subcategory" class="block font-semibold text-slate-700 mb-1">Subcategory</label>
+                <select id="prop-subcategory" class="w-full bg-slate-50 border border-slate-300 rounded p-1.5 focus:ring-teal-600">
+                  <option value="Workstation Terminal">Workstation Terminal</option>
+                  <option value="Thermal Label Printer">Thermal Label Printer</option>
+                  <option value="VetCheck Imaging Sensor">VetCheck Imaging Sensor</option>
+                </select>
+              </div>
+
+              <div>
+                <label for="prop-priority" class="block font-semibold text-slate-700 mb-1">Priority</label>
+                <select id="prop-priority" class="w-full bg-slate-50 border border-slate-300 rounded p-1.5 focus:ring-teal-600">
+                  <option value="Urgent">Urgent</option>
+                  <option value="High">High</option>
+                  <option value="Medium">Medium</option>
+                  <option value="Low">Low</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Audit Trail Log Box -->
+            <div class="bg-white rounded-lg border border-slate-200 p-4 shadow-sm text-xs space-y-2">
+              <div class="flex items-center gap-1.5 font-bold uppercase tracking-wider text-slate-700 mb-2 border-b border-slate-100 pb-1.5">
+                <svg class="w-3.5 h-3.5 text-teal-700 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+                <h4>Immutable Audit Trail</h4>
+              </div>
+              <ul id="audit-trail-list" class="space-y-2 text-slate-600 max-h-48 overflow-y-auto pr-1">
+                <li class="border-l-2 border-teal-500 pl-2">
+                  <span class="text-slate-400 block font-mono text-[10px]">08:30 AM ET</span>
+                  <span>Ticket created via Web Portal by Dr. Emily Stone</span>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SCREEN 3: 403 FORBIDDEN / PRIVACY BOUNDARY (Guardrail for Unauthorized Agents) -->
+      <section id="screen-forbidden" class="screen-view hidden flex-1 flex items-center justify-center p-6">
+        <div class="max-w-md w-full bg-white border border-rose-200 rounded-xl p-8 text-center shadow-lg">
+          <div class="w-14 h-14 bg-rose-100 text-rose-700 rounded-full flex items-center justify-center mx-auto mb-4">
+            <svg class="w-8 h-8 shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M13.477 14.89A6 6 0 015.11 6.524l8.367 8.366zm1.414-1.414L6.525 5.11a6 6 0 018.366 8.366zM18 10a8 8 0 11-16 0 8 8 0 0116 0z" clip-rule="evenodd"/></svg>
+          </div>
+          <h2 class="text-xl font-bold text-slate-900 mb-1">Access Restricted: 403 Forbidden</h2>
+          <p class="text-sm text-slate-600 mb-6">You lack permission to view confidential tickets for this department. This ticket belongs to a restricted security enclave (Human Resources / Payroll).</p>
+          <button id="btn-forbidden-return" class="bg-teal-700 hover:bg-teal-800 text-white text-sm font-semibold px-4 py-2 rounded-lg transition inline-flex items-center gap-2">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+            <span>Return to Live Queues</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- SCREEN 4: ADMIN CONSOLE - GROUPS & ROUTING -->
+      <section id="screen-admin-groups-routing" class="screen-view hidden flex-1 flex flex-col p-4 md:p-6 space-y-4">
+        <div class="bg-white border border-slate-200 p-4 rounded-lg shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <h1 class="text-slate-900 font-bold tracking-tight">Service Groups &amp; Assignment Routing</h1>
+            <p class="text-slate-500 text-sm mt-0.5">Manage 14 veterinary clinic support units, restricted privacy flags, and round-robin automation.</p>
+          </div>
+          <span class="bg-teal-50 text-teal-800 text-xs px-3 py-1 rounded-full border border-teal-200 font-semibold flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5 text-teal-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+            <span>14 Groups Active</span>
+          </span>
+        </div>
+
+        <!-- Split Pane Admin Workspace -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 flex-1 items-start">
+          <!-- Group Master List (4 Cols) -->
+          <div class="lg:col-span-4 bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden">
+            <div class="p-3 bg-slate-50 border-b border-slate-200 font-bold text-xs uppercase text-slate-600 flex justify-between items-center">
+              <span>Configured Groups</span>
+              <span class="text-slate-400 font-normal">Select to Configure</span>
+            </div>
+            <div id="admin-group-list" class="divide-y divide-slate-100 max-h-[580px] overflow-y-auto text-sm">
+              <!-- Populated in app.js with 14 groups including Payroll and HR -->
+            </div>
+          </div>
+
+          <!-- Group Configuration Canvas (8 Cols) -->
+          <div class="lg:col-span-8 bg-white rounded-lg border border-slate-200 p-6 shadow-sm space-y-6">
+            <div class="flex items-center justify-between border-b border-slate-200 pb-4">
+              <div>
+                <h2 id="admin-active-group-title" class="text-xl font-bold text-slate-900">Payroll Inquiries</h2>
+                <p id="admin-active-group-desc" class="text-xs text-slate-500">Compensation, tax forms, bonus tracking, and confidential clinic payroll requests.</p>
+              </div>
+              <span id="admin-confidential-tag" class="bg-rose-100 text-rose-800 text-xs font-bold px-2.5 py-1 rounded-full border border-rose-300 flex items-center gap-1.5">
+                <svg class="w-3 h-3 text-rose-600 shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clip-rule="evenodd"/></svg>
+                <span>Restricted Isolation</span>
+              </span>
+            </div>
+
+            <!-- Confidentiality Toggle Section -->
+            <div class="p-4 bg-slate-50 rounded-lg border border-slate-200 flex items-center justify-between">
+              <div>
+                <label for="toggle-group-confidential" class="font-bold text-sm text-slate-800 block">Confidentiality &amp; Access Restriction Settings</label>
+                <p class="text-xs text-slate-500">Enforces total invisibility from general search, unauthorized agents, and non-member reports.</p>
+              </div>
+              <input id="toggle-group-confidential" type="checkbox" checked class="w-5 h-5 text-teal-600 rounded border-slate-300 focus:ring-teal-500 cursor-pointer">
+            </div>
+
+            <!-- Auto Assignment Mode -->
+            <div>
+              <label class="font-bold text-sm text-slate-800 block mb-2">Auto-Assignment Routing Engine</label>
+              <div class="space-y-2 text-xs">
+                <label class="flex items-center gap-2 p-2.5 rounded border border-slate-200 hover:bg-slate-50 cursor-pointer">
+                  <input type="radio" name="routing-engine" value="round-robin" checked class="text-teal-600 focus:ring-teal-500">
+                  <div>
+                    <span class="font-bold text-slate-800 block">Round-Robin Across Active Full-Time Members</span>
+                    <span class="text-slate-500">Evenly distributes new tickets between online agents in sequence.</span>
+                  </div>
+                </label>
+                <label class="flex items-center gap-2 p-2.5 rounded border border-slate-200 hover:bg-slate-50 cursor-pointer">
+                  <input type="radio" name="routing-engine" value="manual" class="text-teal-600 focus:ring-teal-500">
+                  <div>
+                    <span class="font-bold text-slate-800 block">Manual Queue Claiming Only</span>
+                    <span class="text-slate-500">Tickets remain in unassigned queue until manually triaged.</span>
+                  </div>
+                </label>
+              </div>
+            </div>
+
+            <!-- Member Assignment Matrix -->
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <label class="font-bold text-sm text-slate-800">Member Assignment Matrix</label>
+                <span class="text-xs text-slate-500">Check members eligible for ticket distribution</span>
+              </div>
+              <div id="admin-member-matrix" class="border border-slate-200 rounded-lg p-3 space-y-2 text-xs bg-white max-h-48 overflow-y-auto">
+                <label class="flex items-center justify-between p-2 rounded hover:bg-slate-50">
+                  <div class="flex items-center gap-2">
+                    <input type="checkbox" class="member-checkbox w-4 h-4 text-teal-600 rounded border-slate-300" value="Paul Payroll" checked>
+                    <span class="font-medium text-slate-800">Paul Payroll</span>
+                  </div>
+                  <span class="text-slate-400 font-mono">Full-Time Specialist</span>
+                </label>
+                <label class="flex items-center justify-between p-2 rounded hover:bg-slate-50">
+                  <div class="flex items-center gap-2">
+                    <input type="checkbox" class="member-checkbox w-4 h-4 text-teal-600 rounded border-slate-300" value="Nina Benefits" checked>
+                    <span class="font-medium text-slate-800">Nina Benefits</span>
+                  </div>
+                  <span class="text-slate-400 font-mono">Full-Time Specialist</span>
+                </label>
+                <label class="flex items-center justify-between p-2 rounded hover:bg-slate-50">
+                  <div class="flex items-center gap-2">
+                    <input type="checkbox" class="member-checkbox w-4 h-4 text-teal-600 rounded border-slate-300" value="Claire HR">
+                    <span class="font-medium text-slate-800">Claire HR</span>
+                  </div>
+                  <span class="text-slate-400 font-mono">HR Group Lead</span>
+                </label>
+              </div>
+            </div>
+
+            <!-- Group Observer (Read-Only) -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+              <div>
+                <label for="admin-group-observer" class="font-bold text-slate-800 block mb-1">Designated Group Observer (Read-Only)</label>
+                <select id="admin-group-observer" class="w-full bg-slate-50 border border-slate-300 rounded p-2 focus:ring-teal-600">
+                  <option value="Elena Admin">Elena Admin (System Administrator)</option>
+                  <option value="None">None</option>
+                  <option value="Executive Auditor">Executive Auditor</option>
+                </select>
+              </div>
+              <div>
+                <label for="admin-group-calendar" class="font-bold text-slate-800 block mb-1">Operating Calendar &amp; SLA Hours</label>
+                <select id="admin-group-calendar" class="w-full bg-slate-50 border border-slate-300 rounded p-2 focus:ring-teal-600">
+                  <option value="standard">Standard Clinic Hours (8am - 6pm ET, Mon-Fri)</option>
+                  <option value="247">24/7 Continuous Emergency Schedule</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="flex justify-end pt-3 border-t border-slate-200">
+              <button id="btn-save-group-config" class="bg-teal-700 hover:bg-teal-800 text-white font-bold text-sm px-5 py-2.5 rounded-lg shadow transition flex items-center gap-2">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/></svg>
+                <span>Save Group Configuration</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL: MANUAL TICKET CREATION (SCREEN 3) -->
+  <div id="modal-create-ticket" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="modal-create-title">
+    <div class="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-2xl my-8 overflow-hidden flex flex-col max-h-[90vh]">
+      <!-- Modal Header -->
+      <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between border-b border-slate-800">
+        <div class="flex items-center gap-2">
+          <svg class="w-5 h-5 text-teal-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/></svg>
+          <h3 id="modal-create-title" class="text-base font-bold">Create New Clinic Support Ticket</h3>
+        </div>
+        <button id="btn-close-create-modal" class="text-slate-400 hover:text-white p-1 rounded" aria-label="Close modal">
+          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- Modal Scrollable Body -->
+      <form id="form-create-ticket" class="p-6 space-y-4 overflow-y-auto text-sm">
+        <!-- Requester Typeahead Field -->
+        <div>
+          <label for="create-requester" class="block text-xs font-bold text-slate-700 mb-1">Requester *</label>
+          <input id="create-requester" type="text" placeholder="Type name (e.g. Dr. Emily Stone)" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-teal-600 focus:outline-none">
+          <div id="err-requester" class="hidden text-xs text-rose-600 font-semibold mt-1 flex items-center gap-1">
+            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            <span>Requester is required</span>
+          </div>
+          <div id="requester-suggestion" class="mt-1 text-xs text-teal-700 hidden cursor-pointer p-1.5 bg-teal-50 rounded border border-teal-200 flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5 text-teal-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            <span>Quick pick: <strong id="requester-suggestion-text">Dr. Emily Stone (Clinic 104 - Center City)</strong></span>
+          </div>
+        </div>
+
+        <!-- Department & Group Selectors -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="create-dept" class="block text-xs font-bold text-slate-700 mb-1">Department / Clinic Center Dropdown *</label>
+            <select id="create-dept" class="w-full border border-slate-300 rounded-lg p-2 text-sm focus:ring-teal-600">
+              <option value="">Select Department...</option>
+              <option value="Operations Support">Operations Support</option>
+              <option value="Veterinary Surgery">Veterinary Surgery</option>
+              <option value="Diagnostics & Imaging">Diagnostics &amp; Imaging</option>
+              <option value="Human Resources (Restricted)">Human Resources (Restricted)</option>
+            </select>
+            <div id="err-dept" class="hidden text-xs text-rose-600 font-semibold mt-1 flex items-center gap-1">
+              <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+              <span>Department / Clinic Center is required</span>
+            </div>
+          </div>
+
+          <div>
+            <label for="create-group" class="block text-xs font-bold text-slate-700 mb-1">Assignment Group Selector *</label>
+            <select id="create-group" class="w-full border border-slate-300 rounded-lg p-2 text-sm focus:ring-teal-600">
+              <option value="IT Support">IT Support</option>
+              <option value="Tier 2 Escalations">Tier 2 Escalations</option>
+              <option value="Clinical Equipment">Clinical Equipment</option>
+              <option value="Human Resources (Restricted)">Human Resources (Restricted)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Category & Subcategory Dependent -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="create-category" class="block text-xs font-bold text-slate-700 mb-1">Category</label>
+            <select id="create-category" class="w-full border border-slate-300 rounded-lg p-2 text-sm focus:ring-teal-600">
+              <option value="Hardware">Hardware</option>
+              <option value="Software / EMR">Software / EMR</option>
+              <option value="Network Connectivity">Network Connectivity</option>
+            </select>
+          </div>
+          <div>
+            <label for="create-subcategory" class="block text-xs font-bold text-slate-700 mb-1">Subcategory</label>
+            <select id="create-subcategory" class="w-full border border-slate-300 rounded-lg p-2 text-sm focus:ring-teal-600">
+              <option value="Workstation Terminal">Workstation Terminal</option>
+              <option value="Barcode Scanner">Barcode Scanner</option>
+              <option value="Receipt & Label Printer">Receipt &amp; Label Printer</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Priority Segmented Radio -->
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1.5">Priority Level</label>
+          <div class="grid grid-cols-4 gap-2 text-center text-xs">
+            <label class="border border-slate-300 rounded p-2 cursor-pointer hover:bg-slate-50 flex flex-col items-center">
+              <input type="radio" name="create-priority" value="Low" class="sr-only priority-radio">
+              <span class="font-medium">Low</span>
+            </label>
+            <label class="border border-slate-300 rounded p-2 cursor-pointer hover:bg-slate-50 flex flex-col items-center">
+              <input type="radio" name="create-priority" value="Medium" class="sr-only priority-radio">
+              <span class="font-medium">Medium</span>
+            </label>
+            <label class="border border-teal-600 bg-teal-50 text-teal-900 rounded p-2 cursor-pointer flex flex-col items-center font-bold">
+              <input type="radio" name="create-priority" value="High" checked class="sr-only priority-radio">
+              <span>High</span>
+            </label>
+            <label class="border border-slate-300 rounded p-2 cursor-pointer hover:bg-slate-50 flex flex-col items-center text-rose-700 font-bold">
+              <input type="radio" name="create-priority" value="Urgent" class="sr-only priority-radio">
+              <span>Urgent</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Subject Field -->
+        <div>
+          <label for="create-subject" class="block text-xs font-bold text-slate-700 mb-1">Subject Field *</label>
+          <input id="create-subject" type="text" placeholder="Brief summary of the issue" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-teal-600 focus:outline-none">
+          <div id="err-subject" class="hidden text-xs text-rose-600 font-semibold mt-1 flex items-center gap-1">
+            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            <span>Subject is required</span>
+          </div>
+        </div>
+
+        <!-- Description -->
+        <div>
+          <label for="create-description" class="block text-xs font-bold text-slate-700 mb-1">Description / Diagnostic Notes</label>
+          <textarea id="create-description" rows="3" placeholder="Detailed symptoms, error codes, and steps to reproduce..." class="w-full border border-slate-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-teal-600 focus:outline-none"></textarea>
+        </div>
+
+        <!-- File Attachment Dropzone with 25MB Guardrail -->
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">File Attachment Zone (Max 25MB)</label>
+          <div id="file-drop-zone" class="border-2 border-dashed border-slate-300 rounded-lg p-4 text-center hover:border-teal-500 transition cursor-pointer bg-slate-50">
+            <svg class="w-6 h-6 text-slate-400 mx-auto mb-1 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
+            <span class="text-xs text-slate-600 block">Click to attach file or drag &amp; drop</span>
+            <span class="text-[11px] text-slate-400">Allowed: logs, zip, pdf, png up to 25MB</span>
+            <input id="file-input-element" type="file" class="hidden">
+          </div>
+          <!-- Attachment Status Badge & Error Message -->
+          <div id="attachment-badge-container" class="mt-2 hidden"></div>
+        </div>
+      </form>
+
+      <!-- Modal Footer with Icons + Text -->
+      <div class="px-6 py-3 bg-slate-100 border-t border-slate-200 flex items-center justify-between">
+        <button id="btn-cancel-create" class="text-slate-600 hover:text-slate-900 text-xs font-bold px-3 py-2 flex items-center gap-1.5 transition">
+          <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+          <span>Cancel</span>
+        </button>
+        <div class="flex items-center gap-2">
+          <button id="btn-submit-ticket" class="bg-teal-700 hover:bg-teal-800 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-xs px-4 py-2.5 rounded-lg shadow transition flex items-center gap-2">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+            <span>Submit &amp; Open Ticket</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: RESOLUTION CODE & SUMMARY (MANDATORY TO CLOSE) -->
+  <div id="modal-resolve-ticket" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="modal-resolve-title">
+    <div class="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-lg overflow-hidden flex flex-col">
+      <div class="px-5 py-4 bg-emerald-800 text-white flex items-center justify-between">
+        <h3 id="modal-resolve-title" class="text-sm font-bold flex items-center gap-2">
+          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          <span>Confirm Incident Resolution</span>
+        </h3>
+        <button id="btn-close-resolve-modal" class="text-emerald-200 hover:text-white p-1 rounded" aria-label="Close resolution modal">
+          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="p-5 space-y-4 text-xs">
+        <div>
+          <label for="resolve-code" class="block font-bold text-slate-700 mb-1">Resolution Code *</label>
+          <select id="resolve-code" class="w-full border border-slate-300 rounded p-2 text-xs focus:ring-emerald-600">
+            <option value="Hardware Replaced">Hardware Replaced</option>
+            <option value="Configuration Updated">Configuration Updated</option>
+            <option value="Software Patch Applied">Software Patch Applied</option>
+            <option value="Requester Guided / Resolved">Requester Guided / Resolved</option>
+          </select>
+        </div>
+        <div>
+          <label for="resolve-summary" class="block font-bold text-slate-700 mb-1">Resolution Summary *</label>
+          <textarea id="resolve-summary" rows="3" placeholder="Detailed explanation of actions taken to solve the issue..." class="w-full border border-slate-300 rounded p-2 text-xs focus:ring-emerald-600"></textarea>
+          <div id="err-resolve-summary" class="hidden text-rose-600 font-bold mt-1 flex items-center gap-1">
+            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            <span>Resolution Summary is required before closing</span>
+          </div>
+        </div>
+      </div>
+      <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex justify-end gap-2">
+        <button id="btn-cancel-resolve" class="text-slate-600 hover:text-slate-900 font-bold px-3 py-1.5 text-xs flex items-center gap-1 transition">
+          <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+          <span>Cancel</span>
+        </button>
+        <button id="btn-confirm-resolve" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2 text-xs rounded transition flex items-center gap-1.5 shadow">
+          <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+          <span>Confirm Resolution</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: ADMIN VALIDATION GUARD (Zero Agent Member Prevention) -->
+  <div id="modal-admin-alert" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-2xl border border-slate-200 max-w-sm w-full p-5 text-center text-xs space-y-3">
+      <div class="w-10 h-10 bg-amber-100 text-amber-700 rounded-full flex items-center justify-center mx-auto">
+        <svg class="w-6 h-6 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+      </div>
+      <h4 class="text-sm font-bold text-slate-900">Configuration Validation Warning</h4>
+      <p id="admin-alert-message" class="text-slate-600">Cannot save group: Active auto-assignment requires at least one assigned agent</p>
+      <button id="btn-close-admin-alert" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-2 rounded transition flex items-center justify-center gap-1.5">
+        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+        <span>Acknowledge &amp; Correct</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Toast Notification Overlay -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
